@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../utils/api';
+import { compressImageFile } from '../utils/compressImage';
 import { FiArrowLeft, FiImage, FiSave, FiTrash2, FiCpu } from 'react-icons/fi';
 
 const DRAFT_STORAGE_KEY = 'lms_create_course_draft';
@@ -9,6 +10,7 @@ const DRAFT_STORAGE_KEY = 'lms_create_course_draft';
 const CreateCourse = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [compressingImage, setCompressingImage] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -72,33 +74,50 @@ const CreateCourse = () => {
       }
 
       await api.post('/courses', payload, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 30000
       });
 
       toast.success('Course created successfully');
       localStorage.removeItem(DRAFT_STORAGE_KEY);
       navigate('/courses', { replace: true });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to create course');
+      const errMsg = error.code === 'ECONNABORTED'
+        ? 'Request timed out. Please try a smaller image or retry.'
+        : (error.response?.data?.message || 'Failed to create course');
+      toast.error(errMsg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleThumbnailChange = (e) => {
-    const file = e.target.files?.[0] || null;
-    setThumbnail(file);
+  const handleThumbnailChange = async (e) => {
+    const rawFile = e.target.files?.[0] || null;
+    if (thumbnailPreview) {
+      URL.revokeObjectURL(thumbnailPreview);
+    }
 
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setThumbnailPreview(url);
-    } else {
+    if (!rawFile) {
+      setThumbnail(null);
       setThumbnailPreview('');
+      return;
+    }
+
+    setCompressingImage(true);
+    try {
+      const optimized = await compressImageFile(rawFile);
+      setThumbnail(optimized);
+      setThumbnailPreview(URL.createObjectURL(optimized));
+    } finally {
+      setCompressingImage(false);
     }
   };
 
   const handleDiscardDraft = () => {
     localStorage.removeItem(DRAFT_STORAGE_KEY);
+    if (thumbnailPreview) {
+      URL.revokeObjectURL(thumbnailPreview);
+    }
     setFormData({
       title: '',
       description: '',
@@ -226,8 +245,14 @@ const CreateCourse = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Thumbnail (optional)</label>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="input-field cursor-pointer flex items-center gap-2">
-              <FiImage className="w-4 h-4" />
-              <span>{thumbnail ? thumbnail.name : 'Choose image'}</span>
+              <FiImage className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {compressingImage
+                  ? 'Optimizing image...'
+                  : thumbnail
+                  ? `${thumbnail.name} (${Math.max(1, Math.round(thumbnail.size / 1024))} KB)`
+                  : 'Choose image'}
+              </span>
               <input
                 type="file"
                 accept="image/*"
@@ -246,9 +271,9 @@ const CreateCourse = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={loading} className="btn-primary disabled:opacity-50 inline-flex items-center gap-2">
+          <button type="submit" disabled={loading || compressingImage} className="btn-primary disabled:opacity-50 inline-flex items-center gap-2">
             <FiSave className="w-4 h-4" />
-            {loading ? 'Creating...' : 'Create Course'}
+            {loading ? 'Creating...' : compressingImage ? 'Optimizing image...' : 'Create Course'}
           </button>
           <button
             type="button"
