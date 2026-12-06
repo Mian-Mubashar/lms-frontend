@@ -21,6 +21,8 @@ const Assignments = () => {
   const [assignmentType, setAssignmentType] = useState('practical');
   const [learningOutcome, setLearningOutcome] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [assignmentToDelete, setAssignmentToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [createForm, setCreateForm] = useState({
     courseId: '',
     title: '',
@@ -117,17 +119,20 @@ const Assignments = () => {
     setShowCreateModal(true);
   };
 
-  const handleDeleteAssignment = async (assignmentId) => {
-    const confirmed = window.confirm('Are you sure you want to delete this assignment? This action cannot be undone.');
-    if (!confirmed) {
+  const handleDeleteAssignment = async () => {
+    if (!assignmentToDelete) {
       return;
     }
+    setDeleting(true);
     try {
-      await api.delete(`/assignments/${assignmentId}`);
+      await api.delete(`/assignments/${assignmentToDelete.id}`);
       toast.success('Assignment deleted successfully');
+      setAssignmentToDelete(null);
       fetchAssignments();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to delete assignment');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -302,7 +307,7 @@ const Assignments = () => {
                       Edit
                     </button>
                     <button
-                      onClick={() => handleDeleteAssignment(assignment.id)}
+                      onClick={() => setAssignmentToDelete(assignment)}
                       className="px-3 py-2 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700 inline-flex items-center gap-1"
                     >
                       <FiTrash2 className="w-4 h-4" />
@@ -503,6 +508,60 @@ const Assignments = () => {
                 className="btn-primary disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Submit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Confirmation Modal */}
+      {assignmentToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !deleting && setAssignmentToDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-assignment-title"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300">
+                <FiTrash2 className="h-5 w-5" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignmentToDelete(null)}
+                disabled={deleting}
+                className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                aria-label="Close"
+              >
+                <FiX className="h-5 w-5" />
+              </button>
+            </div>
+            <h2 id="delete-assignment-title" className="text-xl font-semibold text-gray-900 dark:text-white">
+              Delete this assignment?
+            </h2>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+              <span className="font-medium text-gray-900 dark:text-white">{assignmentToDelete.title}</span> and its student submissions will be permanently removed. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setAssignmentToDelete(null)}
+                disabled={deleting}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAssignment}
+                disabled={deleting}
+                className="rounded-lg bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting...' : 'Delete assignment'}
               </button>
             </div>
           </div>
