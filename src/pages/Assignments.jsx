@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
-import { FiFileText, FiCalendar, FiCheckCircle, FiPlus, FiCpu, FiRefreshCw, FiEdit2, FiTrash2 } from 'react-icons/fi';
+import { FiFileText, FiCalendar, FiCheckCircle, FiPlus, FiCpu, FiRefreshCw, FiEdit2, FiTrash2, FiX } from 'react-icons/fi';
 import { format } from 'date-fns';
 
 const Assignments = () => {
@@ -326,95 +326,117 @@ const Assignments = () => {
 
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleCreateAssignment} className="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full p-6 space-y-4">
-            <h2 className="text-2xl font-semibold">{editingAssignmentId ? 'Edit Assignment' : 'Create Assignment'}</h2>
-            <div className="p-4 rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50/40 dark:bg-primary-900/20 space-y-3">
-              <h3 className="font-semibold flex items-center gap-2">
-                <FiCpu className="w-4 h-4" />
-                AI Assignment Builder
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value)} className="input-field">
-                  <option value="practical">Practical</option>
-                  <option value="project">Project</option>
-                  <option value="case-study">Case Study</option>
-                  <option value="theory">Theory</option>
-                </select>
-                <select value={aiMode} onChange={(e) => setAiMode(e.target.value)} className="input-field">
-                  <option value="strict">Strict</option>
-                  <option value="balanced">Balanced</option>
-                  <option value="creative">Creative</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={handleGenerateWithAI}
-                  disabled={aiLoading}
-                  className="btn-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {aiLoading ? (
-                    <>
-                      <FiRefreshCw className="w-4 h-4 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <FiCpu className="w-4 h-4" />
-                      Generate with AI
-                    </>
-                  )}
-                </button>
+          <form
+            onSubmit={handleCreateAssignment}
+            className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 dark:border-gray-700"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+                {editingAssignmentId ? 'Edit Assignment' : 'Create Assignment'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setEditingAssignmentId(null);
+                }}
+                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700"
+                aria-label="Close modal"
+              >
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="p-4 rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50/40 dark:bg-primary-900/20 space-y-3">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <FiCpu className="w-4 h-4" />
+                  AI Assignment Builder
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value)} className="input-field">
+                    <option value="practical">Practical</option>
+                    <option value="project">Project</option>
+                    <option value="case-study">Case Study</option>
+                    <option value="theory">Theory</option>
+                  </select>
+                  <select value={aiMode} onChange={(e) => setAiMode(e.target.value)} className="input-field">
+                    <option value="strict">Strict</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="creative">Creative</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleGenerateWithAI}
+                    disabled={aiLoading}
+                    className="btn-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {aiLoading ? (
+                      <>
+                        <FiRefreshCw className="w-4 h-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <FiCpu className="w-4 h-4" />
+                        Generate with AI
+                      </>
+                    )}
+                  </button>
+                </div>
+                <input
+                  value={learningOutcome}
+                  onChange={(e) => setLearningOutcome(e.target.value)}
+                  placeholder="Learning outcome (e.g. Build reusable React components with props and state)"
+                  className="input-field"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Tip: AI uses title/description + outcome + mode to generate less repetitive, more course-specific content.
+                </p>
               </div>
+              <select
+                required
+                value={createForm.courseId}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, courseId: e.target.value }))}
+                className="input-field"
+              >
+                <option value="">Select Course</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>{course.title}</option>
+                ))}
+              </select>
               <input
-                value={learningOutcome}
-                onChange={(e) => setLearningOutcome(e.target.value)}
-                placeholder="Learning outcome (e.g. Build reusable React components with props and state)"
+                required
+                value={createForm.title}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, title: e.target.value }))}
+                placeholder="Assignment title"
                 className="input-field"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Tip: AI uses title/description + outcome + mode to generate less repetitive, more course-specific content.
-              </p>
+              <textarea
+                value={createForm.description}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, description: e.target.value }))}
+                rows={4}
+                placeholder="Assignment description"
+                className="input-field"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  type="datetime-local"
+                  value={createForm.dueDate}
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, dueDate: e.target.value }))}
+                  className="input-field"
+                />
+                <input
+                  type="number"
+                  min="1"
+                  value={createForm.maxScore}
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, maxScore: Number(e.target.value) }))}
+                  className="input-field"
+                />
+              </div>
             </div>
-            <select
-              required
-              value={createForm.courseId}
-              onChange={(e) => setCreateForm((prev) => ({ ...prev, courseId: e.target.value }))}
-              className="input-field"
-            >
-              <option value="">Select Course</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>{course.title}</option>
-              ))}
-            </select>
-            <input
-              required
-              value={createForm.title}
-              onChange={(e) => setCreateForm((prev) => ({ ...prev, title: e.target.value }))}
-              placeholder="Assignment title"
-              className="input-field"
-            />
-            <textarea
-              value={createForm.description}
-              onChange={(e) => setCreateForm((prev) => ({ ...prev, description: e.target.value }))}
-              rows={4}
-              placeholder="Assignment description"
-              className="input-field"
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <input
-                type="datetime-local"
-                value={createForm.dueDate}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, dueDate: e.target.value }))}
-                className="input-field"
-              />
-              <input
-                type="number"
-                min="1"
-                value={createForm.maxScore}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, maxScore: Number(e.target.value) }))}
-                className="input-field"
-              />
-            </div>
-            <div className="flex justify-end gap-3">
+
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -436,37 +458,52 @@ const Assignments = () => {
       {/* Submission Modal */}
       {selectedAssignment && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full p-6">
-            <h2 className="text-2xl font-semibold mb-4">Submit Assignment</h2>
-            <div className="space-y-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Submit Assignment</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAssignment(null);
+                  setSubmissionText('');
+                }}
+                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700"
+                aria-label="Close modal"
+              >
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
               <div>
                 <label className="block text-sm font-medium mb-2">Submission Text</label>
                 <textarea
                   value={submissionText}
                   onChange={(e) => setSubmissionText(e.target.value)}
-                  rows={10}
+                  rows={8}
                   className="input-field"
                   placeholder="Enter your submission..."
                 />
               </div>
-              <div className="flex justify-end space-x-3">
-                <button
-                  onClick={() => {
-                    setSelectedAssignment(null);
-                    setSubmissionText('');
-                  }}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => handleSubmit(selectedAssignment.id)}
-                  disabled={submitting || !submissionText.trim()}
-                  className="btn-primary disabled:opacity-50"
-                >
-                  {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
+            </div>
+            <div className="flex justify-end space-x-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAssignment(null);
+                  setSubmissionText('');
+                }}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmit(selectedAssignment.id)}
+                disabled={submitting || !submissionText.trim()}
+                className="btn-primary disabled:opacity-50"
+              >
+                {submitting ? 'Submitting...' : 'Submit'}
+              </button>
             </div>
           </div>
         </div>
