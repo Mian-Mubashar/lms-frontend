@@ -48,8 +48,9 @@ const Courses = () => {
     setBusyId(courseId);
     try {
       await api.put(`/courses/${courseId}`, { status });
+      setCourses((prev) => prev.map((item) => (item.id === courseId ? { ...item, status } : item)));
       toast.success(status === 'published' ? 'Course published' : 'Course archived');
-      fetchCourses();
+      await fetchCourses();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update course');
     } finally {
@@ -63,9 +64,10 @@ const Courses = () => {
     setBusyId(course.id);
     try {
       await api.delete(`/courses/${course.id}`);
-      toast.success('Course deleted');
+      setCourses((prev) => prev.filter((item) => item.id !== course.id));
       setCourseToDelete(null);
-      fetchCourses();
+      toast.success('Course deleted');
+      await fetchCourses();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to delete course');
     } finally {
