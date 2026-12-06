@@ -45,13 +45,18 @@ const Courses = () => {
     (user?.role === 'teacher' && String(course.instructorId) === String(user.id));
 
   const updateCourseStatus = async (courseId, status) => {
-    setBusyId(courseId);
+    const targetId = String(courseId);
+    const snapshot = courses;
+    setBusyId(targetId);
+    setCourses((prev) =>
+      prev.map((item) => (String(item.id || item._id) === targetId ? { ...item, status } : item))
+    );
+
     try {
-      await api.put(`/courses/${courseId}`, { status });
-      setCourses((prev) => prev.map((item) => (item.id === courseId ? { ...item, status } : item)));
+      await api.put(`/courses/${targetId}`, { status });
       toast.success(status === 'published' ? 'Course published' : 'Course archived');
-      await fetchCourses();
     } catch (error) {
+      setCourses(snapshot);
       toast.error(error.response?.data?.message || 'Failed to update course');
     } finally {
       setBusyId(null);
@@ -61,14 +66,18 @@ const Courses = () => {
   const confirmDeleteCourse = async () => {
     if (!courseToDelete) return;
     const course = courseToDelete;
-    setBusyId(course.id);
+    const targetId = String(course.id || course._id);
+    const snapshot = courses;
+
+    setBusyId(targetId);
+    setCourses((prev) => prev.filter((item) => String(item.id || item._id) !== targetId));
+    setCourseToDelete(null);
+
     try {
-      await api.delete(`/courses/${course.id}`);
-      setCourses((prev) => prev.filter((item) => item.id !== course.id));
-      setCourseToDelete(null);
+      await api.delete(`/courses/${targetId}`);
       toast.success('Course deleted');
-      await fetchCourses();
     } catch (error) {
+      setCourses(snapshot);
       toast.error(error.response?.data?.message || 'Failed to delete course');
     } finally {
       setBusyId(null);
