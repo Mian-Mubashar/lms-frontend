@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
 import { resolveMediaUrl } from '../utils/mediaUrl';
+import { compressImageFile } from '../utils/compressImage';
 import toast from 'react-hot-toast';
-import { FiArchive, FiBook, FiPlus, FiSearch, FiTrash2, FiTrendingUp, FiUser, FiX } from 'react-icons/fi';
+import { FiArchive, FiBook, FiEdit2, FiImage, FiPlus, FiSearch, FiTrash2, FiTrendingUp, FiUser, FiX } from 'react-icons/fi';
 
 const Courses = () => {
   const { user } = useAuth();
@@ -15,6 +16,17 @@ const Courses = () => {
   const [sortBy, setSortBy] = useState('latest');
   const [busyId, setBusyId] = useState(null);
   const [courseToDelete, setCourseToDelete] = useState(null);
+  const [editingCourse, setEditingCourse] = useState(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    description: '',
+    category: '',
+    status: 'draft'
+  });
+  const [editThumbnail, setEditThumbnail] = useState(null);
+  const [editPreview, setEditPreview] = useState('');
+  const [compressingEditImage, setCompressingEditImage] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     fetchCourses();
@@ -60,6 +72,112 @@ const Courses = () => {
       toast.error(error.response?.data?.message || 'Failed to update course');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const openEditModal = (course) => {
+    setEditingCourse(course);
+    setEditForm({
+      title: course.title || '',
+      description: course.description || '',
+      category: course.category || '',
+      status: course.status || 'draft'
+    });
+    setEditThumbnail(null);
+    setEditPreview(course.thumbnail ? resolveMediaUrl(course.thumbnail) : '');
+  };
+
+  const closeEditModal = () => {
+    if (savingEdit) return;
+    if (editPreview && editPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(editPreview);
+    }
+    setEditingCourse(null);
+    setEditThumbnail(null);
+    setEditPreview('');
+  };
+
+  const handleEditThumbnailChange = async (e) => {
+    const rawFile = e.target.files?.[0] || null;
+    if (!rawFile) return;
+
+    if (editPreview && editPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(editPreview);
+    }
+
+    setCompressingEditImage(true);
+    try {
+      const optimized = await compressImageFile(rawFile);
+      setEditThumbnail(optimized);
+      setEditPreview(URL.createObjectURL(optimized));
+    } finally {
+      setCompressingEditImage(false);
+    }
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingCourse) return;
+
+    const trimmedTitle = editForm.title.trim();
+    if (trimmedTitle.length < 4) {
+      toast.error('Title should be at least 4 characters');
+      return;
+    }
+
+    if (editForm.status === 'published' && editForm.description.trim().length < 30) {
+      toast.error('For published courses, add at least 30 characters in description');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      let response;
+      if (editThumbnail) {
+        const payload = new FormData();
+        payload.append('title', trimmedTitle);
+        payload.append('description', editForm.description);
+        payload.append('category', editForm.category);
+        payload.append('status', editForm.status);
+        payload.append('thumbnail', editThumbnail);
+        response = await api.put(`/courses/${editingCourse.id}`, payload, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 30000
+        });
+      } else {
+        response = await api.put(`/courses/${editingCourse.id}`, {
+          title: trimmedTitle,
+          description: editForm.description,
+          category: editForm.category,
+          status: editForm.status
+        });
+      }
+
+      const updated = response.data.course;
+      setCourses((prev) =>
+        prev.map((item) =>
+          item.id === editingCourse.id
+            ? {
+                ...item,
+                ...updated,
+                instructorFirstName: item.instructorFirstName,
+                instructorLastName: item.instructorLastName,
+                enrollmentCount: item.enrollmentCount
+              }
+            : item
+        )
+      );
+      toast.success('Course updated successfully');
+      if (editPreview && editPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(editPreview);
+      }
+      setEditingCourse(null);
+      setEditThumbnail(null);
+      setEditPreview('');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update course');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -279,6 +397,15 @@ const Courses = () => {
                   )}
                   <button
                     type="button"
+                    onClick={() => openEditModal(course)}
+                    disabled={busyId === course.id}
+                    className="text-xs font-medium px-2.5 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    <FiEdit2 className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setCourseToDelete(course)}
                     disabled={busyId === course.id}
                     className="text-xs font-medium px-2.5 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-1"
@@ -290,6 +417,138 @@ const Courses = () => {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {editingCourse && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={closeEditModal}
+        >
+          <form
+            onSubmit={handleEditSubmit}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-course-title"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
+              <h2 id="edit-course-title" className="text-xl font-semibold text-gray-900 dark:text-white">
+                Edit Course
+              </h2>
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                aria-label="Close"
+              >
+                <FiX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
+                <input
+                  type="text"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
+                  required
+                  className="input-field"
+                  placeholder="Course title"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, description: e.target.value }))}
+                  rows={4}
+                  className="input-field"
+                  placeholder="Course overview..."
+                />
+                <div className="mt-1 flex justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <span>Recommended for published courses: 30+ characters</span>
+                  <span>{editForm.description.trim().length} characters</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={editForm.category}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, category: e.target.value }))}
+                    className="input-field"
+                    placeholder="e.g. Computer Science"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, status: e.target.value }))}
+                    className="input-field"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="published">Published</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Thumbnail (optional)</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="input-field cursor-pointer flex items-center gap-2">
+                    <FiImage className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {compressingEditImage
+                        ? 'Optimizing image...'
+                        : editThumbnail
+                        ? `${editThumbnail.name} (${Math.max(1, Math.round(editThumbnail.size / 1024))} KB)`
+                        : 'Change image'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleEditThumbnailChange}
+                      className="hidden"
+                    />
+                  </label>
+                  <div className="h-24 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center overflow-hidden">
+                    {editPreview ? (
+                      <img src={editPreview} alt="Course thumbnail preview" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-gray-500 dark:text-gray-400">No thumbnail</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit || compressingEditImage}
+                className="btn-primary disabled:opacity-50"
+              >
+                {savingEdit ? 'Saving...' : compressingEditImage ? 'Optimizing image...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
