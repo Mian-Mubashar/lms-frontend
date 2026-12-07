@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
-import { FiEdit3, FiCopy } from 'react-icons/fi';
+import { FiEdit3, FiCopy, FiSend, FiCheckCircle } from 'react-icons/fi';
+
+const AUDIENCE_LABELS = {
+  all_users: 'All users',
+  students: 'Students',
+  teachers: 'Teachers'
+};
 
 const AIAdminAnnouncements = () => {
   const [topic, setTopic] = useState('');
@@ -10,7 +16,12 @@ const AIAdminAnnouncements = () => {
   const [context, setContext] = useState('');
   const [channel, setChannel] = useState('in-app');
   const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftBody, setDraftBody] = useState('');
+  const [draftBlurb, setDraftBlurb] = useState('');
+  const [sentMessage, setSentMessage] = useState('');
 
   const generate = async () => {
     if (!topic.trim()) {
@@ -18,6 +29,7 @@ const AIAdminAnnouncements = () => {
       return;
     }
     setLoading(true);
+    setSentMessage('');
     try {
       const { data } = await api.post('/ai/admin/announcement-draft', {
         topic: topic.trim(),
@@ -27,6 +39,9 @@ const AIAdminAnnouncements = () => {
         channel
       });
       setResult(data);
+      setDraftTitle(data.title || '');
+      setDraftBody(data.body || '');
+      setDraftBlurb(data.shortBlurb || '');
       toast.success('Announcement draft ready!');
     } catch (e) {
       const msg =
@@ -34,6 +49,30 @@ const AIAdminAnnouncements = () => {
       toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSendNotification = async () => {
+    if (!draftTitle.trim() || !draftBody.trim()) {
+      toast.error('Title and body are required to send');
+      return;
+    }
+
+    setSending(true);
+    try {
+      const { data } = await api.post('/notifications/broadcast', {
+        title: draftTitle.trim(),
+        message: draftBody.trim(),
+        audience,
+        type: tone === 'urgent' ? 'warning' : 'info'
+      });
+      const feedback = data.message || `Notification sent to ${AUDIENCE_LABELS[audience] || 'users'}`;
+      setSentMessage(feedback);
+      toast.success(feedback);
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to send notification');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -111,37 +150,88 @@ const AIAdminAnnouncements = () => {
 
       {result ? (
         <div className="card space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white pr-4">{result.title}</h2>
-            <button
-              type="button"
-              onClick={() => copy(`${result.title}\n\n${result.body}\n\n—\n${result.shortBlurb}`, 'Full draft')}
-              className="text-sm text-primary-600 hover:text-primary-700 inline-flex items-center gap-1 shrink-0"
-            >
-              <FiCopy className="w-4 h-4" /> Copy all
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Review, Edit & Send ({AUDIENCE_LABELS[audience] || 'All users'})
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copy(`${draftTitle}\n\n${draftBody}\n\n—\n${draftBlurb}`, 'Full draft')}
+                className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-primary-600 dark:text-primary-400 hover:bg-gray-50 dark:hover:bg-gray-700 inline-flex items-center gap-1.5"
+              >
+                <FiCopy className="w-4 h-4" /> Copy all
+              </button>
+              <button
+                type="button"
+                onClick={handleSendNotification}
+                disabled={sending || Boolean(sentMessage)}
+                className="btn-primary inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {sentMessage ? (
+                  <>
+                    <FiCheckCircle className="w-4 h-4" />
+                    Sent
+                  </>
+                ) : (
+                  <>
+                    <FiSend className="w-4 h-4" />
+                    {sending ? 'Sending...' : `Send to ${AUDIENCE_LABELS[audience] || 'Users'}`}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
+
+          {sentMessage && (
+            <div className="rounded-lg border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-900/20 px-4 py-2.5 text-sm text-green-700 dark:text-green-300 flex items-center gap-2">
+              <FiCheckCircle className="w-4 h-4 shrink-0" />
+              <span>{sentMessage}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Title</label>
+            <input
+              value={draftTitle}
+              onChange={(e) => {
+                setDraftTitle(e.target.value);
+                setSentMessage('');
+              }}
+              className="input-field font-semibold"
+            />
+          </div>
+
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Body</span>
-              <button type="button" onClick={() => copy(result.body, 'Body')} className="text-xs text-primary-600">
+              <button type="button" onClick={() => copy(draftBody, 'Body')} className="text-xs text-primary-600">
                 Copy
               </button>
             </div>
-            <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed border border-gray-200 dark:border-gray-600 rounded-lg p-4 bg-gray-50 dark:bg-gray-900/50">
-              {result.body}
-            </p>
+            <textarea
+              value={draftBody}
+              onChange={(e) => {
+                setDraftBody(e.target.value);
+                setSentMessage('');
+              }}
+              rows={6}
+              className="input-field leading-relaxed"
+            />
           </div>
+
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Short blurb (SMS / preview)</span>
-              <button type="button" onClick={() => copy(result.shortBlurb, 'Blurb')} className="text-xs text-primary-600">
+              <button type="button" onClick={() => copy(draftBlurb, 'Blurb')} className="text-xs text-primary-600">
                 Copy
               </button>
             </div>
-            <p className="text-sm text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-600 rounded-lg p-3 bg-gray-50 dark:bg-gray-900/50">
-              {result.shortBlurb}
-            </p>
+            <input
+              value={draftBlurb}
+              onChange={(e) => setDraftBlurb(e.target.value)}
+              className="input-field text-sm"
+            />
           </div>
         </div>
       ) : null}

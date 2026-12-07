@@ -20,6 +20,13 @@ const Header = ({ onMenuClick }) => {
 
   useEffect(() => {
     fetchNotifications();
+    const interval = setInterval(fetchNotifications, 30000);
+    const onFocus = () => fetchNotifications();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const fetchNotifications = async () => {
@@ -34,9 +41,18 @@ const Header = ({ onMenuClick }) => {
   const markAsRead = async (id) => {
     try {
       await api.put(`/notifications/${id}/read`);
-      setNotifications(notifications.filter(n => n.id !== id));
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
     } catch (error) {
       console.error('Failed to mark notification as read:', error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await api.put('/notifications/read-all');
+      setNotifications([]);
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
     }
   };
 
@@ -81,6 +97,9 @@ const Header = ({ onMenuClick }) => {
             <button
               onClick={() => {
                 setShowProfileMenu(false);
+                if (!showNotifications) {
+                  fetchNotifications();
+                }
                 setShowNotifications((prev) => !prev);
               }}
               className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 relative"
@@ -95,8 +114,17 @@ const Header = ({ onMenuClick }) => {
 
             {showNotifications && (
               <div className="fixed right-4 top-16 z-[60] w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800 sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-80 max-h-[min(24rem,70vh)] overflow-y-auto">
-                <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
                   <h3 className="font-semibold">Notifications</h3>
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllAsRead}
+                      className="text-xs text-primary-600 hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
                 </div>
                 {notifications.length === 0 ? (
                   <div className="p-4 text-center text-gray-500">No new notifications</div>
