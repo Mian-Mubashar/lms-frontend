@@ -27,9 +27,7 @@ const AIAdminAnnouncements = () => {
         channel
       });
       setResult(data);
-      toast.success(
-        `Draft ready (${data.source || 'ai'})${data.note ? ` — ${data.note}` : ''}`
-      );
+      toast.success('Announcement draft ready!');
     } catch (e) {
       const msg =
         e.response?.data?.error || e.response?.data?.message || 'Could not draft announcement';
@@ -113,11 +111,6 @@ const AIAdminAnnouncements = () => {
 
       {result ? (
         <div className="card space-y-4">
-          {result.note ? (
-            <p className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
-              {result.note}
-            </p>
-          ) : null}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white pr-4">{result.title}</h2>
             <button

@@ -127,7 +127,7 @@ const Attendance = () => {
         context: ''
       });
       setMarkForm((prev) => ({ ...prev, notes: response.data.note || prev.notes }));
-      toast.success(`AI note generated (${response.data.source || 'ai'})`);
+      toast.success('AI note generated!');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to generate note');
     } finally {

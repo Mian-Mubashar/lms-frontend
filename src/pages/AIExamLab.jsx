@@ -22,7 +22,7 @@ const AIExamLab = () => {
           : { mode, question, studentAnswer };
       const response = await api.post('/ai/exam-lab', payload);
       setResult(response.data);
-      toast.success(`AI Exam Lab complete (${response.data.source || 'ai'})`);
+      toast.success('AI Exam Lab complete!');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to run AI Exam Lab');
     } finally {

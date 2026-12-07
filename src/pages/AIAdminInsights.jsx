@@ -13,7 +13,7 @@ const AIAdminInsights = () => {
     try {
       const { data } = await api.post('/ai/admin/platform-brief', { focus });
       setResult(data);
-      toast.success(`Brief ready (${data.source || 'ai'})`);
+      toast.success('Platform brief ready!');
     } catch (e) {
       toast.error(e.response?.data?.message || 'Could not generate brief');
     } finally {

@@ -145,7 +145,7 @@ const CreateCourse = () => {
       });
 
       setFormData((prev) => ({ ...prev, description: response.data.description || prev.description }));
-      toast.success(`Description generated (${response.data.source || 'ai'})`);
+      toast.success('Description generated!');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to generate description');
     } finally {

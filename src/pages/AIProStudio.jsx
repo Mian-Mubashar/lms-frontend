@@ -33,7 +33,7 @@ const AIProStudio = () => {
         context
       });
       setResult(response.data);
-      toast.success(`AI Pro output generated (${response.data.source || 'ai'})`);
+      toast.success('AI Pro output generated!');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to generate AI Pro output');
     } finally {

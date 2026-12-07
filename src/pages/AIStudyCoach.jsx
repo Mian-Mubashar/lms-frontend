@@ -23,7 +23,7 @@ const AIStudyCoach = () => {
         goal
       });
       setResult(response.data);
-      toast.success(`Study coach plan ready (${response.data.source || 'ai'})`);
+      toast.success('Study coach plan ready!');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to generate study plan');
     } finally {
