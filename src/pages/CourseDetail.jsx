@@ -217,7 +217,9 @@ const CourseDetail = () => {
                         ? 'N/A'
                         : certificateStatus.marks.gradedAssignments > 0
                         ? `${certificateStatus.marks.assignmentEarned} / ${certificateStatus.marks.assignmentMax}`
-                        : 'Pending'}
+                        : certificateStatus.marks.completedAssignments > 0
+                        ? 'Awaiting Grade'
+                        : 'Not Submitted'}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
@@ -297,9 +299,13 @@ const CourseDetail = () => {
                     )}
                   </div>
                   {user?.role === 'student' && assignment.submission && (
-                    <span className="text-sm text-green-600 dark:text-green-400">
-                      Submitted
-                    </span>
+                    <div className="text-right">
+                      <span className="text-sm font-medium text-green-600 dark:text-green-400 block">
+                        {assignment.submission.score !== null && assignment.submission.score !== undefined
+                          ? `Graded: ${assignment.submission.score}/${assignment.maxScore || 100}`
+                          : 'Submitted (Awaiting Grade)'}
+                      </span>
+                    </div>
                   )}
                 </div>
               </div>
