@@ -208,6 +208,44 @@ const CourseDetail = () => {
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 Assignments: {certificateStatus.summary.completedAssignments}/{certificateStatus.summary.totalAssignments} | Quizzes: {certificateStatus.summary.completedQuizzes}/{certificateStatus.summary.totalQuizzes}
               </p>
+              {certificateStatus.marks && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Assignments Marks</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white mt-0.5">
+                      {certificateStatus.marks.totalAssignments === 0
+                        ? 'N/A'
+                        : certificateStatus.marks.gradedAssignments > 0
+                        ? `${certificateStatus.marks.assignmentEarned} / ${certificateStatus.marks.assignmentMax}`
+                        : 'Pending'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Quizzes Marks</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white mt-0.5">
+                      {certificateStatus.marks.totalQuizzes === 0
+                        ? 'N/A'
+                        : `${certificateStatus.marks.quizEarned} / ${certificateStatus.marks.quizMax}`}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Total Obtained</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white mt-0.5">
+                      {certificateStatus.marks.overallMax > 0
+                        ? `${certificateStatus.marks.overallEarned} / ${certificateStatus.marks.overallMax}`
+                        : 'Completed'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Overall Score & Grade</p>
+                    <p className="text-sm font-semibold text-primary-600 dark:text-primary-400 mt-0.5">
+                      {certificateStatus.marks.overallPercentage !== null
+                        ? `${certificateStatus.marks.overallPercentage}% (${certificateStatus.marks.grade})`
+                        : '100% (Completed)'}
+                    </p>
+                  </div>
+                </div>
+              )}
               {certificateStatus.eligible ? (
                 <button
                   onClick={handleDownloadCertificate}
